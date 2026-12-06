@@ -1,0 +1,5 @@
+Datasets/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+DerivedData/
