@@ -633,6 +633,34 @@
         }
       }
     },
+    "A panorama needs at least two photos" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panorama potřebuje alespoň dvě fotky"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una panorámica necesita al menos dos fotos"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panorama wymaga co najmniej dwóch zdjęć"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для панорами потрібно щонайменше два фото"
+          }
+        }
+      }
+    },
     "AUTO" : {
       "localizations" : {
         "cs" : {
@@ -769,6 +797,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вирівнювання кадрів"
+          }
+        }
+      }
+    },
+    "Alignment" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarovnání"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alineación"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyrównanie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вирівнювання"
           }
         }
       }
@@ -1333,6 +1389,34 @@
         }
       }
     },
+    "Closes the hint" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zavře nápovědu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra la sugerencia"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamyka podpowiedź"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закриває підказку"
+          }
+        }
+      }
+    },
     "Compare methods on this project" : {
       "localizations" : {
         "cs" : {
@@ -1385,6 +1469,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Контраст"
+          }
+        }
+      }
+    },
+    "Corrections" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korekce"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correcciones"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korekcje"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Корекції"
           }
         }
       }
@@ -1722,34 +1834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Видалити"
-          }
-        }
-      }
-    },
-    "Delete (%lld)" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Smazat (%lld)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar (%lld)"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usuń (%lld)"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видалити (%lld)"
           }
         }
       }
@@ -2818,34 +2902,6 @@
         }
       }
     },
-    "Got it" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozumím"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entendido"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozumiem"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Зрозуміло"
-          }
-        }
-      }
-    },
     "Gradient" : {
       "localizations" : {
         "cs" : {
@@ -3038,6 +3094,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тримайте телефон вертикально\nі натисніть кнопку, щоб почати"
+          }
+        }
+      }
+    },
+    "Hold the phone upright, at eye level." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Držte telefon svisle, ve výšce očí."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sujeta el teléfono en vertical, a la altura de los ojos."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trzymaj telefon pionowo, na wysokości oczu."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Тримайте телефон вертикально, на рівні очей."
           }
         }
       }
@@ -3798,6 +3882,34 @@
         }
       }
     },
+    "More" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Více"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ще"
+          }
+        }
+      }
+    },
     "More overlap means more reliable alignment, but more frames." : {
       "localizations" : {
         "cs" : {
@@ -3850,6 +3962,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Багатосмугове"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назва"
           }
         }
       }
@@ -4275,6 +4415,34 @@
         }
       }
     },
+    "Panorama name" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název panoramatu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la panorámica"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa panoramy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назва панорами"
+          }
+        }
+      }
+    },
     "Photos must have the same size and orientation." : {
       "localizations" : {
         "cs" : {
@@ -4359,6 +4527,34 @@
         }
       }
     },
+    "Preparing the file…" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připravuje se soubor…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando el archivo…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przygotowywanie pliku…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готуємо файл…"
+          }
+        }
+      }
+    },
     "Priority in overlap" : {
       "localizations" : {
         "cs" : {
@@ -4411,6 +4607,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обробка"
+          }
+        }
+      }
+    },
+    "Processing methods" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metody zpracování"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Métodos de procesamiento"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metody przetwarzania"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Методи обробки"
           }
         }
       }
@@ -4640,6 +4864,34 @@
         }
       }
     },
+    "Rename" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přejmenovat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień nazwę"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейменувати"
+          }
+        }
+      }
+    },
     "Reset" : {
       "localizations" : {
         "cs" : {
@@ -4832,6 +5084,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Насиченість"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зберегти"
+          }
+        }
+      }
+    },
+    "Save to Photos" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit do Fotek"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar en Fotos"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz w Zdjęciach"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зберегти у «Фото»"
           }
         }
       }
@@ -5089,6 +5397,34 @@
         }
       }
     },
+    "Seams and blending" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Švy a prolínání"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Costuras y fusión"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szwy i mieszanie"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Шви і змішування"
+          }
+        }
+      }
+    },
     "Select" : {
       "localizations" : {
         "cs" : {
@@ -5117,30 +5453,30 @@
         }
       }
     },
-    "Select overlapping photos in shooting order, left to right." : {
+    "Selected: %lld" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyberte překrývající se fotky v pořadí pořízení, zleva doprava."
+            "value" : "Vybráno: %lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige fotos que se solapen, en el orden en que se tomaron, de izquierda a derecha."
+            "value" : "Seleccionadas: %lld"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wybierz nakładające się zdjęcia w kolejności wykonania, od lewej do prawej."
+            "value" : "Wybrano: %lld"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Виберіть фото, що перекриваються, у порядку зйомки — зліва направо."
+            "value" : "Вибрано: %lld"
           }
         }
       }
@@ -5481,6 +5817,34 @@
         }
       }
     },
+    "Slowly, to the left or right. Keep the centre on the yellow mark — frames are taken automatically." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomalu doleva nebo doprava. Držte střed na žluté značce — snímky se pořizují samy."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Despacio, hacia la izquierda o la derecha. Mantén el centro en la marca amarilla: los fotogramas se toman solos."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powoli w lewo lub w prawo. Trzymaj środek na żółtym znaczniku — klatki robią się same."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повільно ліворуч або праворуч. Тримайте центр на жовтій мітці — кадри знімаються самі."
+          }
+        }
+      }
+    },
     "Snap to neighbour" : {
       "localizations" : {
         "cs" : {
@@ -5537,30 +5901,30 @@
         }
       }
     },
-    "Stand in one place and hold the phone upright. Tap the yellow button and turn slowly to the left or right, keeping the centre on the yellow mark — frames are taken automatically. Tap the red button to finish." : {
+    "Stand in one place" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stůjte na jednom místě a držte telefon na výšku. Klepněte na žluté tlačítko a pomalu se otáčejte doleva nebo doprava se středem na žluté značce — snímky se pořizují automaticky. Klepnutím na červené tlačítko snímání ukončíte."
+            "value" : "Stůjte na místě"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quédate en un sitio y sujeta el teléfono en vertical. Toca el botón amarillo y gira despacio a la izquierda o a la derecha apuntando el centro a la marca amarilla: los fotogramas se toman solos. Toca el botón rojo para terminar."
+            "value" : "Quédate en un sitio"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stań w jednym miejscu i trzymaj telefon pionowo. Naciśnij żółty przycisk i powoli obracaj się w lewo lub w prawo, nakierowując środek na żółty znacznik — klatki są robione automatycznie. Naciśnij czerwony przycisk, aby zakończyć."
+            "value" : "Stań w miejscu"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Станьте на одному місці й тримайте телефон вертикально. Натисніть жовту кнопку і повільно повертайтеся ліворуч або праворуч, наводячи центр на жовту мітку — кадри знімаються автоматично. Натисніть червону кнопку, щоб завершити."
+            "value" : "Станьте на місці"
           }
         }
       }
@@ -5677,30 +6041,58 @@
         }
       }
     },
-    "Swipe to scroll · pinch to zoom" : {
+    "Swipe to scroll the panorama" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přejetím posouváte · roztažením prstů přiblížíte"
+            "value" : "Přejetím panorama posouváte"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza para desplazarte · pellizca para hacer zoom"
+            "value" : "Desliza para recorrer la panorámica"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Przesuń, aby przewijać · zsuń palce, aby powiększyć"
+            "value" : "Przesuń, aby przewijać panoramę"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Проведіть, щоб гортати · зведіть пальці, щоб масштабувати"
+            "value" : "Проведіть, щоб гортати панораму"
+          }
+        }
+      }
+    },
+    "Switches to the next frame size" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přepne na další velikost snímku"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia al siguiente tamaño de fotograma"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełącza na następny rozmiar klatki"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемикає на наступний розмір кадру"
           }
         }
       }
@@ -5785,6 +6177,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Зніміть першу панораму камерою."
+          }
+        }
+      }
+    },
+    "Tap the yellow button and turn" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klepněte na žluté tlačítko a otáčejte se"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el botón amarillo y gira"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuknij żółty przycisk i obracaj się"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Натисніть жовту кнопку й повертайтеся"
           }
         }
       }
@@ -5901,6 +6321,34 @@
         }
       }
     },
+    "The panorama is stitched by itself and appears in your projects." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panorama se složí samo a objeví se v projektech."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La panorámica se compone sola y aparece en tus proyectos."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panorama złoży się sama i pojawi się w projektach."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панорама складеться сама і з’явиться у проєктах."
+          }
+        }
+      }
+    },
     "The phone is tilted: hold it upright and level" : {
       "localizations" : {
         "cs" : {
@@ -5925,6 +6373,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Телефон нахилено: тримайте його вертикально і рівно"
+          }
+        }
+      }
+    },
+    "The red button finishes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Červené tlačítko snímání ukončí"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El botón rojo termina"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czerwony przycisk kończy"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Червона кнопка — завершити"
           }
         }
       }
@@ -6149,34 +6625,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відтінок"
-          }
-        }
-      }
-    },
-    "To Photos" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do Fotek"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Fotos"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do Zdjęć"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "У «Фото»"
           }
         }
       }
@@ -7391,6 +7839,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "сьогодні, %@"
+          }
+        }
+      }
+    },
+    "up to %lld frames" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "až %lld snímků"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hasta %lld fotogramas"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "do %lld klatek"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %lld кадрів"
           }
         }
       }

@@ -182,7 +182,10 @@ nonisolated extension TimingStage {
 }
 
 nonisolated extension PanoProject {
-    var title: String { String(localized: "Panorama \(number)") }
+    /// The numbered title of a project that has no name of its own.
+    var defaultTitle: String { String(localized: "Panorama \(number)") }
+
+    var title: String { name ?? defaultTitle }
 }
 
 nonisolated extension String {

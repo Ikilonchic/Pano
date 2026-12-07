@@ -128,6 +128,8 @@ nonisolated struct FrameRecord: Codable, Sendable {
 nonisolated struct PanoProject: Codable, Sendable, Identifiable {
     var id: UUID
     var number: Int
+    /// Name given by the user; nil while the project still has its numbered default title.
+    var name: String?
     var creationDate: Date
     var modificationDate: Date
     var edited = false
@@ -175,6 +177,17 @@ nonisolated struct PanoProject: Codable, Sendable, Identifiable {
         self.lambda = lambda
     }
 
+    static let maxNameLength = 60
+
+    /// A name as it is stored: without surrounding whitespace or line breaks, at most `maxNameLength`
+    /// characters; nil when nothing is left.
+    static func normalizedName(_ text: String) -> String? {
+        let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        return String(trimmed.prefix(maxNameLength)).trimmingCharacters(in: .whitespaces)
+    }
+
     /// Frame size relative to 1080p, for scaling pixel-based render tuning (1 up to 1080p).
     var detail: Float { PanoramaStitcher.detail(frameWidth: frameWidth, frameHeight: frameHeight) }
 
@@ -189,7 +202,7 @@ nonisolated struct PanoProject: Codable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, number, creationDate = "created", modificationDate = "modified", edited
+        case id, number, name, creationDate = "created", modificationDate = "modified", edited
         case focalLength = "focal", frameWidth, frameHeight, sweepDegrees, frames, shear, lambda, adjustments
         case options, framesSaved = "hasFrames", resultWidth, resultHeight, seamColumns = "seams", timings
     }
@@ -198,6 +211,7 @@ nonisolated struct PanoProject: Codable, Sendable, Identifiable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         number = c.decodeLeniently(Int.self, forKey: .number) ?? 0
+        name = c.decodeLeniently(String.self, forKey: .name).flatMap(Self.normalizedName)
         creationDate = c.decodeLeniently(Date.self, forKey: .creationDate) ?? .distantPast
         modificationDate = c.decodeLeniently(Date.self, forKey: .modificationDate) ?? creationDate
         edited = c.decodeLeniently(Bool.self, forKey: .edited) ?? false
@@ -221,6 +235,7 @@ nonisolated struct PanoProject: Codable, Sendable, Identifiable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
         try c.encode(number, forKey: .number)
+        try c.encodeIfPresent(name, forKey: .name)
         try c.encode(creationDate, forKey: .creationDate)
         try c.encode(modificationDate, forKey: .modificationDate)
         try c.encode(edited, forKey: .edited)

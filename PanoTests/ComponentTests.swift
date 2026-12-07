@@ -137,6 +137,27 @@ struct ComponentTests {
         #expect(try JSONDecoder().decode(StitchOptions.self, from: JSONEncoder().encode(current)) == current)
     }
 
+    @Test("A project keeps its name; one saved before names existed gets the numbered title")
+    func projectName() throws {
+        let project = PanoProject(id: UUID(), number: 7, creationDate: Date(timeIntervalSince1970: 0), focalLength: 1000,
+                                  frameWidth: 720, frameHeight: 1280, sweepDegrees: 90, frames: [], shear: 0, lambda: 0)
+        #expect(project.name == nil && project.title == project.defaultTitle)
+
+        let unnamed = try ProjectStore.makeEncoder().encode(project)
+        #expect(!String(decoding: unnamed, as: UTF8.self).contains("\"name\""))
+        #expect(try ProjectStore.makeDecoder().decode(PanoProject.self, from: unnamed).name == nil)
+
+        var named = project
+        named.name = "Balcony at dusk"
+        let restored = try ProjectStore.makeDecoder().decode(PanoProject.self, from: ProjectStore.makeEncoder().encode(named))
+        #expect(restored.name == "Balcony at dusk" && restored.title == "Balcony at dusk")
+
+        #expect(PanoProject.normalizedName("  Kitchen \n") == "Kitchen")
+        #expect(PanoProject.normalizedName("first\nsecond") == "first second")
+        #expect(PanoProject.normalizedName(" \n\t ") == nil)
+        #expect(PanoProject.normalizedName(String(repeating: "a", count: 200))?.count == PanoProject.maxNameLength)
+    }
+
     // MARK: Frame sizes
 
     @Test("Frame resolution saved by older versions keeps its meaning")

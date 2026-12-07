@@ -5,15 +5,19 @@ struct ViewerScreen: View {
     let projectID: UUID
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("pano.viewerHintSeen") private var hintSeen = false
+    @ScaledMetric(relativeTo: .body) private var fullScreenButtonSize: CGFloat = 44
     @State private var image: UIImage?
     @State private var showSeams = false
     @State private var zoom: CGFloat = 1
     @State private var baseZoom: CGFloat = 1
+    @State private var viewport: CGSize = .zero
     @State private var visible: CGRect = .zero
     @State private var showInfo = false
     @State private var fullScreen = false
     @State private var editor: EditorModel?
     @State private var confirmDelete = false
+    @State private var rename = RenameRequest()
     @State private var note: Note?
     @State private var preparingShare = false
     @State private var sharedFile: SharedFile?
@@ -29,9 +33,11 @@ struct ViewerScreen: View {
         var id: URL { url }
     }
 
-    private let baseHeight: CGFloat = 300
-    /// How long a note replaces the hint under the panorama, seconds.
+    private static let maxZoom: CGFloat = 3
+    /// How long a note stays over the panorama, seconds.
     private static let noteDuration = 4.0
+    /// Scrolling this far counts as having found the gesture, points.
+    private static let hintScrollDistance: CGFloat = 40
 
     var body: some View {
         Group {
@@ -45,30 +51,46 @@ struct ViewerScreen: View {
     }
 
     private func content(_ project: PanoProject) -> some View {
-        VStack(spacing: 14) {
-            Spacer(minLength: 0)
+        VStack(spacing: 12) {
             panorama(project)
             minimap
-            Text(note?.text ?? String(localized: "Swipe to scroll · pinch to zoom"))
-                .font(.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(note == nil ? Theme.secondaryText : (note?.isError == true ? Theme.danger : Theme.success))
-                .padding(.horizontal, 16)
-            Toggle("Show seams", isOn: $showSeams)
-                .font(.subheadline)
-                .fixedSize()
-                .tint(Theme.accent)
-            Spacer(minLength: 0)
-            actions(project)
+                .padding(.bottom, 8)
         }
         .navigationTitle(project.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showInfo = true } label: { Image(systemName: "info.circle") }
-                    .accessibilityLabel("Technical data")
+                Menu {
+                    Toggle(isOn: $showSeams) { Label("Show seams", systemImage: "rectangle.split.3x1") }
+                    Button { showInfo = true } label: { Label("Technical data", systemImage: "info.circle") }
+                    Button { rename.begin(project) } label: { Label("Rename", systemImage: "pencil") }
+                    Divider()
+                    Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("More")
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                shareButton(project)
+                Button { model.saveToPhotos(project.id) } label: {
+                    Label("Save to Photos", systemImage: "square.and.arrow.down")
+                }
+            }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    if project.canEdit {
+                        editor = EditorModel(project: project) { updated in model.library.replace(updated) }
+                    } else {
+                        note = Note(text: String(localized: "This project’s frames were not kept — editing is unavailable"), isError: true)
+                    }
+                } label: {
+                    Text("Edit")
+                }
             }
         }
+        .tint(.primary)
         .task(id: project.modificationDate) {
             let resultURL = ProjectStore.resultURL(for: project.id)
             image = await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: resultURL.path) }.value
@@ -103,6 +125,9 @@ struct ViewerScreen: View {
         .fullScreenCover(item: $editor) { editor in
             EditorRoot(model: editor)
         }
+        .renameAlert($rename) { id, name in
+            Task { await model.library.rename(id, to: name) }
+        }
         .confirmationDialog("Delete “\(project.title)”? The frames and the result will be deleted permanently.",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -116,8 +141,9 @@ struct ViewerScreen: View {
 
     // MARK: - Panorama
 
+    /// The panorama fills all the height the screen has left; zooming enlarges it from there.
     private func panorama(_ project: PanoProject) -> some View {
-        let height = baseHeight * zoom
+        let height = max(viewport.height, 1) * zoom
         let width = imageWidth(height)
         return ScrollView([.horizontal, .vertical], showsIndicators: false) {
             ZStack(alignment: .topLeading) {
@@ -125,21 +151,38 @@ struct ViewerScreen: View {
                     Image(uiImage: image)
                         .resizable()
                         .frame(width: width, height: height)
+                        .accessibilityLabel(Text("Panorama"))
                 }
                 if showSeams {
                     SeamOverlay(seams: project.seamColumns, sourceSize: CGSize(width: project.resultWidth, height: project.resultHeight))
                         .frame(width: width, height: height)
                 }
             }
+            // A panorama narrower than the screen sits in the middle.
+            .frame(minWidth: viewport.width, minHeight: viewport.height)
         }
-        .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in visible = rect }
-        .frame(height: min(height, baseHeight * 1.6))
+        .onScrollGeometryChange(for: CGRect.self, of: { $0.visibleRect }) { _, rect in
+            visible = rect
+            if !hintSeen, rect.minX > Self.hintScrollDistance { hintSeen = true }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { viewport = $0 }
+        .overlay(alignment: .top) {
+            if let note {
+                NoteBanner(text: note.text, kind: note.isError ? .failure : .success)
+                    .padding(12)
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if image != nil, !hintSeen, note == nil { gestureHint }
+        }
         .overlay(alignment: .bottomTrailing) {
             if image != nil {
                 Button { fullScreen = true } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.body.weight(.semibold))
-                        .frame(width: 40, height: 40)
+                        .frame(width: fullScreenButtonSize, height: fullScreenButtonSize)
                         .background(Theme.Scrim.strong, in: Circle())
                         .foregroundStyle(.white)
                 }
@@ -147,11 +190,36 @@ struct ViewerScreen: View {
                 .padding(10)
             }
         }
+        .animation(.easeInOut(duration: 0.2), value: note)
+        .animation(.easeInOut(duration: 0.2), value: hintSeen)
         .gesture(
             MagnifyGesture()
-                .onChanged { value in zoom = min(max(baseZoom * value.magnification, 1), 3) }
+                .onChanged { value in zoom = min(max(baseZoom * value.magnification, 1), Self.maxZoom) }
                 .onEnded { _ in baseZoom = zoom }
         )
+    }
+
+    /// Shown until the panorama has been scrolled or the hint closed, once per installation.
+    private var gestureHint: some View {
+        Button { hintSeen = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.draw")
+                Text("Swipe to scroll the panorama")
+                Image(systemName: "xmark").font(.caption.weight(.bold)).opacity(0.7)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Closes the hint")
+        // Clear of the full-screen button in the corner.
+        .padding(.bottom, fullScreenButtonSize + 20)
+        .padding(.horizontal, 12)
+        .transition(.opacity)
     }
 
     private func imageWidth(_ height: CGFloat) -> CGFloat {
@@ -161,7 +229,7 @@ struct ViewerScreen: View {
 
     private var minimap: some View {
         let w: CGFloat = 160, h: CGFloat = 36
-        let total = max(imageWidth(baseHeight * zoom), 1)
+        let total = max(imageWidth(max(viewport.height, 1) * zoom), 1)
         let fx = visible.minX / total, fw = min(1, visible.width / total)
         return ZStack(alignment: .leading) {
             if let image {
@@ -178,34 +246,7 @@ struct ViewerScreen: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: - Actions
-
-    private func actions(_ project: PanoProject) -> some View {
-        HStack {
-            shareButton(project)
-            Button { model.saveToPhotos(project.id) } label: { action("square.and.arrow.down", "To Photos", Theme.link) }
-            Button {
-                if project.canEdit {
-                    editor = EditorModel(project: project) { updated in model.library.replace(updated) }
-                } else {
-                    note = Note(text: String(localized: "This project’s frames were not kept — editing is unavailable"), isError: true)
-                }
-            } label: { action("slider.horizontal.3", "Edit", project.canEdit ? Theme.accent : Theme.secondaryText) }
-            Button { confirmDelete = true } label: { action("trash", "Delete", Theme.danger) }
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 12)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.panel).frame(height: 1) }
-    }
-
-    private func action(_ symbol: String, _ title: LocalizedStringKey, _ color: Color) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol).font(.title2)
-            Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, minHeight: 50)
-        .foregroundStyle(color)
-    }
+    // MARK: - Sharing
 
     @ViewBuilder
     private func shareButton(_ project: PanoProject) -> some View {
@@ -213,14 +254,14 @@ struct ViewerScreen: View {
         if format == .jpeg {
             // The stored result is already a JPEG: nothing to prepare.
             ShareLink(item: ProjectStore.resultURL(for: project.id)) {
-                action("square.and.arrow.up", "Share", Theme.link)
+                Label("Share", systemImage: "square.and.arrow.up")
             }
+        } else if preparingShare {
+            ProgressView().accessibilityLabel("Preparing the file…")
         } else {
             Button { share(project, as: format) } label: {
-                action("square.and.arrow.up", "Share", preparingShare ? Theme.secondaryText : Theme.link)
-                    .overlay { if preparingShare { ProgressView() } }
+                Label("Share", systemImage: "square.and.arrow.up")
             }
-            .disabled(preparingShare)
         }
     }
 

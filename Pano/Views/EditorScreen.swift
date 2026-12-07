@@ -23,13 +23,18 @@ struct EditorScreen: View {
     let close: () -> Void
     @State private var confirmCancel = false
     @State private var showingSaved = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption2) private var badgeSize: CGFloat = 18
+
+    /// At accessibility text sizes controls that sit side by side go one under another.
+    private var stacked: Bool { dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
         VStack(spacing: 0) {
             preview
             ScrollView {
                 VStack(spacing: 14) {
-                    HStack(spacing: 8) {
+                    adaptiveStack(spacing: 8) {
                         Picker("Mode", selection: $model.mode) {
                             ForEach(EditorModel.Mode.allCases) { Text($0.title).tag($0) }
                         }
@@ -39,8 +44,9 @@ struct EditorScreen: View {
                             showAdjust = true
                         } label: {
                             Label("Adjust", systemImage: "slider.horizontal.3")
+                                .frame(maxWidth: stacked ? .infinity : nil)
                         }
-                        .buttonStyle(PillButtonStyle(foreground: Theme.accent, background: Theme.panel))
+                        .buttonStyle(PillButtonStyle())
                     }
                     .padding(.horizontal, 16)
                     .disabled(!model.canEdit)
@@ -63,26 +69,20 @@ struct EditorScreen: View {
         .navigationTitle("Editor")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Cancel") { if model.hasUnsavedChanges { confirmCancel = true } else { close() } }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") {
-                    if model.hasUnsavedChanges { model.save(completion: close) } else { close() }
-                }
-                .fontWeight(.semibold)
-                .foregroundStyle(Theme.accent)
-                .disabled(model.isSaving)
+            EditorBarButtons(doneDisabled: model.isSaving) {
+                if model.hasUnsavedChanges { confirmCancel = true } else { close() }
+            } done: {
+                if model.hasUnsavedChanges { model.save(completion: close) } else { close() }
             }
         }
         .confirmationDialog("Discard all changes in the editor?", isPresented: $confirmCancel, titleVisibility: .visible) {
             Button("Discard changes", role: .destructive) { close() }
             Button("Keep editing", role: .cancel) {}
         }
-        .alert("Editor", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
+        // The message itself is the title: it says what didn't work, a generic heading would not.
+        .alert(Text(verbatim: model.message ?? ""),
+               isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.message ?? "")
         }
     }
 
@@ -136,6 +136,14 @@ struct EditorScreen: View {
         .accessibilityHint(Text("Hold to compare"))
     }
 
+    /// A row at ordinary text sizes, a column at accessibility ones.
+    private func adaptiveStack<Content: View>(spacing: CGFloat, alignment: HorizontalAlignment = .center,
+                                              @ViewBuilder content: () -> Content) -> some View {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: alignment, spacing: spacing))
+                             : AnyLayout(HStackLayout(spacing: spacing))
+        return layout { content() }
+    }
+
     private func fit(_ size: CGSize, in box: CGSize) -> CGSize {
         guard size.width > 0, size.height > 0 else { return box }
         let s = min(box.width / size.width, box.height / size.height)
@@ -155,9 +163,11 @@ struct EditorScreen: View {
                                 .stroke(selected ? Theme.accent : .white.opacity(0.35), lineWidth: selected ? 3 : 1)
                             Text(verbatim: "\(i + 1)")
                                 .font(.caption2.weight(.bold))
+                                .monospacedDigit()
                                 .foregroundStyle(.black)
-                                .frame(minWidth: 18, minHeight: 18)
-                                .background(selected ? Theme.accent : Color(white: 0.82), in: Circle())
+                                .padding(.horizontal, 4)
+                                .frame(minWidth: badgeSize, minHeight: badgeSize)
+                                .background(selected ? Theme.accent : Color(white: 0.82), in: Capsule())
                                 .padding(4)
                         }
                     }
@@ -184,7 +194,7 @@ struct EditorScreen: View {
                         Group {
                             if let thumb { Image(uiImage: thumb).resizable().scaledToFill() } else { Theme.panelRaised }
                         }
-                            .frame(width: 40, height: 64)
+                            .frame(width: 44, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             .overlay(RoundedRectangle(cornerRadius: 6)
                                 .stroke(i == model.selected ? Theme.accent : Theme.separator,
@@ -196,7 +206,7 @@ struct EditorScreen: View {
             }
             .padding(.horizontal, 16)
         }
-        .frame(height: 66)
+        .frame(height: 70)
     }
 
     // MARK: - Inspector
@@ -207,9 +217,9 @@ struct EditorScreen: View {
         let value = model.value(of: parameter)
         let limit = max(parameter.limit, abs(value))
         return VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            adaptiveStack(spacing: 4, alignment: .leading) {
                 Text("Fragment \(model.selected + 1)").font(.headline)
-                Spacer()
+                if !stacked { Spacer() }
                 Group {
                     if let source = record.positionSource {
                         Text("aligned: \(source.title)")
@@ -222,7 +232,9 @@ struct EditorScreen: View {
             }
 
             Group {
-                HStack(spacing: 6) {
+                // Two by two; one column when the text is too large for a pair of tiles.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: stacked ? 1 : 2),
+                          spacing: 8) {
                     ForEach(EditorModel.FragmentParameter.allCases) { parameterButton($0) }
                 }
 
@@ -231,6 +243,7 @@ struct EditorScreen: View {
                         Slider(value: Binding(get: { Double(value) },
                                               set: { model.setValue(Float($0), of: parameter) }),
                                in: Double(-limit)...Double(limit))
+                            .tint(.white)
                             .accessibilityLabel(parameter.title)
                             .accessibilityValue(valueText(parameter))
                         Button("Reset") { model.setValue(0, of: parameter) }
@@ -246,26 +259,16 @@ struct EditorScreen: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                adaptiveStack(spacing: 8) {
                     Button { model.refineSelected() } label: {
-                        Group { if model.isRefining { Text("Refining…") } else { Text("Snap to neighbour") } }
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.link))
+                        positionButtonLabel(model.isRefining ? "Refining…" : "Snap to neighbour")
                     }
                     Button { model.resetPosition() } label: {
-                        Text("Reset position")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 10))
-                            .foregroundStyle(.white)
+                        positionButtonLabel("Reset position")
                     }
                     .disabled(!model.selectedHasManualPosition)
                 }
+                .buttonStyle(.plain)
             }
             // An excluded fragment is not visible in the panorama, so moving it makes no sense.
             .disabled(!record.included)
@@ -282,28 +285,50 @@ struct EditorScreen: View {
         .disabled(!model.canEdit || model.isSaving || model.isRefining)
     }
 
+    private func positionButtonLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Name on the left, value on the right; the selected tile has the brand-coloured border.
     private func parameterButton(_ p: EditorModel.FragmentParameter) -> some View {
         let active = p == model.parameter
         let changed = model.value(of: p) != 0
+        let name = Text(p.title)
+            .font(.footnote)
+            .foregroundStyle(active ? Color.white : Theme.secondaryText)
+        let value = Text(valueText(p))
+            .font(.footnote.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(changed || active ? Color.white : Theme.secondaryText)
         return Button { model.parameter = p } label: {
-            VStack(spacing: 3) {
-                Text(p.title)
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(active ? Theme.accent : Theme.secondaryText)
-                Text(valueText(p))
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(changed || active ? Color.white : Theme.secondaryText)
+            // When a long name and its value don't fit on one line, the value goes under the name.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    name.lineLimit(1)
+                    Spacer(minLength: 0)
+                    value.lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                    value
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.horizontal, 2)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(active ? Theme.panelRaised : Color.clear, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10)
                 .stroke(active ? Theme.accent : Theme.separator, lineWidth: active ? 2 : 1))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(p.title)

@@ -6,9 +6,20 @@ struct GalleryScreen: View {
     @State private var selecting = false
     @State private var selection: Set<UUID> = []
     @State private var confirmDelete = false
+    @State private var deleteCandidate: PanoProject?
+    @State private var infoProject: PanoProject?
+    @State private var rename = RenameRequest()
     @State private var showSettings = false
     @State private var importItems: [PhotosPickerItem] = []
-    @State private var importNote = false
+    @State private var note: Note?
+
+    private struct Note: Equatable {
+        let text: String
+        let kind: NoteBanner.Kind
+    }
+
+    /// How long a note stays above the buttons, seconds.
+    private static let noteDuration = 4.0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -28,18 +39,27 @@ struct GalleryScreen: View {
                         } else {
                             NavigationLink(value: project.id) { ProjectCard(project: project, selection: nil) }
                                 .buttonStyle(.plain)
+                                .contextMenu { cardMenu(project) }
                         }
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 110)
+                .padding(.bottom, 130)
             }
 
-            if selecting {
-                selectionBar
-            } else {
-                createButtons
+            VStack(spacing: 12) {
+                if let note {
+                    NoteBanner(text: note.text, kind: note.kind)
+                        .padding(.horizontal, 20)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+                if !selecting { createButtons }
             }
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+            .animation(.easeInOut(duration: 0.2), value: note)
+            // The rename alert's keyboard must not push the buttons up.
+            .ignoresSafeArea(.keyboard)
         }
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle("Projects")
@@ -58,20 +78,37 @@ struct GalleryScreen: View {
                 }
                 .disabled(model.library.projects.isEmpty)
             }
+            if selecting { selectionToolbar }
         }
+        .tint(.primary)
         .onChange(of: importItems) { _, items in
             guard !items.isEmpty else { return }
             if items.count < 2 {
-                importNote = true
+                note = Note(text: String(localized: "A panorama needs at least two photos"), kind: .info)
             } else {
                 model.importPhotos(items)
             }
             importItems = []
         }
-        .alert("Choose at least two photos.", isPresented: $importNote) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Select overlapping photos in shooting order, left to right.")
+        // With a panorama open, its own screen reports the result.
+        .onChange(of: model.photoSaveOutcome) { _, outcome in
+            guard let outcome, model.libraryPath.isEmpty else { return }
+            note = Note(text: outcome.errorText ?? String(localized: "Saved to Photos"),
+                        kind: outcome.errorText == nil ? .success : .failure)
+            model.clearPhotoSaveOutcome()
+        }
+        .task(id: note) {
+            guard note != nil else { return }
+            try? await Task.sleep(for: .seconds(Self.noteDuration))
+            // A newer note cancels this task; it must not be cleared by the old one's timer.
+            guard !Task.isCancelled else { return }
+            note = nil
+        }
+        .renameAlert($rename) { id, name in
+            Task { await model.library.rename(id, to: name) }
+        }
+        .sheet(item: $infoProject) { project in
+            InfoScreen(project: project, developerMode: model.settings.values.developerMode)
         }
         .confirmationDialog("Delete the selected projects? Their frames and results will be deleted permanently.",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -82,6 +119,13 @@ struct GalleryScreen: View {
                 Task { await model.library.delete(ids) }
             }
         }
+        .confirmationDialog("Delete “\(deleteCandidate?.title ?? "")”? The frames and the result will be deleted permanently.",
+                            isPresented: Binding(get: { deleteCandidate != nil }, set: { if !$0 { deleteCandidate = nil } }),
+                            titleVisibility: .visible, presenting: deleteCandidate) { project in
+            Button("Delete", role: .destructive) {
+                Task { await model.library.delete([project.id]) }
+            }
+        }
     }
 
     private var createButtons: some View {
@@ -90,9 +134,10 @@ struct GalleryScreen: View {
                          matching: .images) {
                 Label("Import", systemImage: "photo.badge.plus")
                     .font(.headline)
+                    .foregroundStyle(Color.primary)
                     .padding(.horizontal, 18)
-                    .frame(height: 52)
-                    .background(Theme.panelRaised, in: Capsule())
+                    .frame(minHeight: 52)
+                    .glassEffect(.regular.interactive(), in: .capsule)
             }
             .accessibilityLabel("Import from Photos")
             .disabled(model.phase != .ready)
@@ -106,34 +151,40 @@ struct GalleryScreen: View {
             }
             .accessibilityLabel("New panorama")
         }
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity)
     }
 
-    private var selectionBar: some View {
+    @ToolbarContentBuilder
+    private var selectionToolbar: some ToolbarContent {
         let urls = model.library.projects.filter { selection.contains($0.id) }.map { ProjectStore.resultURL(for: $0.id) }
-        return HStack(spacing: 10) {
-            ShareLink(items: urls) {
-                Text("Share")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .disabled(selection.isEmpty)
-            Button(role: .destructive) { confirmDelete = true } label: {
-                Group {
-                    if selection.isEmpty { Text("Delete") } else { Text("Delete (\(selection.count))") }
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Theme.panelRaised, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .disabled(selection.isEmpty)
+        ToolbarItem(placement: .bottomBar) {
+            ShareLink(items: urls) { Label("Share", systemImage: "square.and.arrow.up") }
+                .disabled(selection.isEmpty)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .background(.bar)
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Text("Selected: \(selection.count)")
+                .font(.subheadline)
+                .monospacedDigit()
+                .fixedSize()
+                .padding(.horizontal, 8)
+        }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+                .tint(Theme.danger)
+                .disabled(selection.isEmpty)
+        }
+    }
+
+    @ViewBuilder
+    private func cardMenu(_ project: PanoProject) -> some View {
+        Button { rename.begin(project) } label: { Label("Rename", systemImage: "pencil") }
+        ShareLink(item: ProjectStore.resultURL(for: project.id)) { Label("Share", systemImage: "square.and.arrow.up") }
+        Button { model.saveToPhotos(project.id) } label: { Label("Save to Photos", systemImage: "square.and.arrow.down") }
+        Button { infoProject = project } label: { Label("Technical data", systemImage: "info.circle") }
+        Divider()
+        Button(role: .destructive) { deleteCandidate = project } label: { Label("Delete", systemImage: "trash") }
     }
 
     private func toggle(_ id: UUID) {
@@ -146,6 +197,7 @@ struct GalleryScreen: View {
 private struct ProjectCard: View {
     let project: PanoProject
     let selection: Bool?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -157,14 +209,19 @@ private struct ProjectCard: View {
                 if let selected = selection {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
-                        .foregroundStyle(selected ? Theme.accent : .white)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(selected ? Color.black : .white, Theme.brand)
                         .shadow(radius: 2)
                         .padding(8)
                 }
             }
-            HStack(alignment: .firstTextBaseline) {
+            // At accessibility text sizes the date goes under the name instead of squeezing it.
+            let header = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            header {
                 Text(project.title).font(.callout.weight(.semibold))
-                Spacer()
+                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                 Text(Format.date(project.creationDate)).font(.footnote).foregroundStyle(Theme.secondaryText)
             }
             HStack(spacing: 8) {

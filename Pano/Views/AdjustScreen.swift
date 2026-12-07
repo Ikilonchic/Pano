@@ -4,6 +4,8 @@ struct AdjustScreen: View {
     @Bindable var model: EditorModel
     @Environment(\.dismiss) private var dismiss
     @State private var showingBefore = false
+    @ScaledMetric(relativeTo: .caption2) private var badgeSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption2) private var toolLabelWidth: CGFloat = 68
 
     private var tool: AdjustmentTool { model.adjustTool }
     private var value: Float { model.adjustmentValue(tool) }
@@ -12,8 +14,6 @@ struct AdjustScreen: View {
         VStack(spacing: 14) {
             preview
             targetStrip
-
-            Spacer(minLength: 0)
 
             VStack(spacing: 4) {
                 Text(tool.title)
@@ -24,14 +24,14 @@ struct AdjustScreen: View {
                 Text(verbatim: Format.signedInteger(Int(value)))
                     .font(.title.bold())
                     .monospacedDigit()
-                    .foregroundStyle(value == 0 ? Theme.secondaryText : Theme.accent)
+                    .foregroundStyle(value == 0 ? Theme.secondaryText : Color.white)
             }
 
             HStack(spacing: 12) {
                 Slider(value: Binding(get: { Double(value) },
                                       set: { model.setAdjustment(tool, Float($0.rounded())) }),
                        in: tool == .auto ? 0...100 : -100...100)
-                    .tint(Theme.accent)
+                    .tint(.white)
                     .accessibilityLabel(tool.title)
                 Button("Reset") { model.setAdjustment(tool, 0) }
                     .buttonStyle(PillButtonStyle())
@@ -57,19 +57,12 @@ struct AdjustScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Cancel") {
-                    model.cancelAdjusting()
-                    dismiss()
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Done") {
-                    model.finishAdjusting()
-                    dismiss()
-                }
-                .fontWeight(.semibold)
-                .foregroundStyle(Theme.accent)
+            EditorBarButtons {
+                model.cancelAdjusting()
+                dismiss()
+            } done: {
+                model.finishAdjusting()
+                dismiss()
             }
         }
     }
@@ -100,9 +93,11 @@ struct AdjustScreen: View {
                             }
                             Text(verbatim: "\(index + 1)")
                                 .font(.caption2.weight(.bold))
+                                .monospacedDigit()
                                 .foregroundStyle(.black)
-                                .frame(minWidth: 16, minHeight: 16)
-                                .background(Color.white.opacity(0.85), in: Circle())
+                                .padding(.horizontal, 3)
+                                .frame(minWidth: badgeSize, minHeight: badgeSize)
+                                .background(Color.white.opacity(0.85), in: Capsule())
                                 .padding(3)
                         }
                     }
@@ -120,7 +115,7 @@ struct AdjustScreen: View {
                                              @ViewBuilder content: () -> Content) -> some View {
         Button(action: action) {
             content()
-                .frame(width: 40, height: 60)
+                .frame(width: 44, height: 60)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6)
                     .stroke(selected ? Theme.accent : Theme.separator, lineWidth: selected ? 3 : 1))
@@ -153,7 +148,8 @@ struct AdjustScreen: View {
             }
             .padding(10)
         }
-        .frame(height: 220)
+        // Takes whatever height the controls leave, so there is no empty band under it.
+        .frame(minHeight: 140, maxHeight: .infinity)
         .holdToCompare { showingBefore = $0 }
         .accessibilityHint(Text("Hold to compare"))
     }
@@ -182,11 +178,12 @@ struct AdjustScreen: View {
                 .frame(width: 48, height: 48)
                 Text(t.title)
                     .font(.caption2)
+                    .fontWeight(active ? .semibold : .regular)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .frame(width: 64)
+                    .frame(width: toolLabelWidth)
             }
-            .foregroundStyle(active ? Theme.accent : .white)
+            .foregroundStyle(.white)
             .opacity(enabled ? 1 : 0.4)
         }
         .accessibilityLabel(t.title)

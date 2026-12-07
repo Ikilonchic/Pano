@@ -27,30 +27,121 @@ struct CameraScreen: View {
         }
         .background(Color.black.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
-        .alert("How to take a panorama", isPresented: $model.showHelp) {
-            Button("Got it", role: .cancel) {}
-        } message: {
-            Text("Stand in one place and hold the phone upright. Tap the yellow button and turn slowly to the left or right, keeping the centre on the yellow mark — frames are taken automatically. Tap the red button to finish.")
-        }
+        .sheet(isPresented: $model.showHelp) { CaptureHelpSheet() }
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(alignment: .top) {
             RoundIconButton(symbol: "square.grid.2x2", label: "Projects") { model.openLibrary() }
-            Spacer()
-            Text("Panorama")
-                .textCase(.uppercase)
-                .font(.subheadline.weight(.semibold))
-                .tracking(0.3)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Theme.Scrim.light, in: Capsule())
-            Spacer()
+            Spacer(minLength: 8)
+            ResolutionChip(model: model)
+            Spacer(minLength: 8)
             RoundIconButton(symbol: "questionmark.circle", label: "Help") { model.showHelp = true }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16)
         .padding(.top, 8)
+    }
+}
+
+// MARK: - Frame resolution
+
+/// Shows the frame size and the frame limit that follows from it; a tap switches to the next size.
+private struct ResolutionChip: View {
+    let model: AppModel
+
+    private var resolution: CaptureResolution { model.settings.values.resolution }
+
+    var body: some View {
+        Button {
+            let all = CaptureResolution.allCases
+            let next = ((all.firstIndex(of: resolution) ?? 0) + 1) % all.count
+            model.setResolution(all[next])
+        } label: {
+            // Side by side while it fits; at large text sizes the limit moves under the size.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    size
+                    Text(verbatim: "·")
+                    limit
+                }
+                VStack(spacing: 0) {
+                    size
+                    limit
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Theme.Scrim.light, in: RoundedRectangle(cornerRadius: 22))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.phase != .ready)
+        .sensoryFeedback(.selection, trigger: resolution)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Frame resolution")
+        .accessibilityValue(Text(verbatim: "\(resolution.rawValue), ") + Text("up to \(model.maxFrames) frames"))
+        .accessibilityHint("Switches to the next frame size")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var size: some View {
+        Text(verbatim: resolution.rawValue).foregroundStyle(Theme.brand)
+    }
+
+    private var limit: some View {
+        Text("up to \(model.maxFrames) frames").monospacedDigit()
+    }
+}
+
+// MARK: - Help
+
+private struct CaptureHelpSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    step(1, "Stand in one place", "Hold the phone upright, at eye level.")
+                    step(2, "Tap the yellow button and turn",
+                         "Slowly, to the left or right. Keep the centre on the yellow mark — frames are taken automatically.")
+                    step(3, "The red button finishes",
+                         "The panorama is stitched by itself and appears in your projects.")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+            }
+            .navigationTitle("How to take a panorama")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func step(_ number: Int, _ title: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(verbatim: "\(number)")
+                .font(.headline)
+                .monospacedDigit()
+                .foregroundStyle(.black)
+                .padding(8)
+                .background(Theme.brand, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(text).font(.subheadline).foregroundStyle(Theme.secondaryText)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -285,40 +376,45 @@ private struct CaptureControls: View {
 
 private struct ReadyControls: View {
     @Bindable var model: AppModel
-    @ScaledMetric(relativeTo: .caption) private var sideButtonSize: CGFloat = 52
+    /// Grows with the text, but not so far that it reaches the shutter.
+    @ScaledMetric(relativeTo: .caption) private var scaledSideButtonSize: CGFloat = 52
+    private var sideButtonSize: CGFloat { min(scaledSideButtonSize, 84) }
 
     var body: some View {
-        HStack {
-            Button { model.openLatest() } label: {
-                if let latest = model.library.projects.first {
-                    ProjectThumbnail(projectID: latest.id, version: latest.modificationDate)
-                        .frame(width: 52, height: 52)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.8), lineWidth: 2))
-                } else {
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(.white.opacity(0.3), lineWidth: 2)
-                        .frame(width: 52, height: 52)
-                }
-            }
-            .disabled(model.library.projects.isEmpty)
-            .accessibilityLabel("Latest panorama")
-            Spacer()
+        ZStack {
             ShutterButton(accessibilityLabel: "Start panorama capture", action: model.startCapture) {
                 Circle().fill(Theme.accent).frame(width: 62, height: 62)
             }
             .disabled(model.phase != .ready || !model.cameraReady || model.captureIssue != nil)
-            Spacer()
-            Button { model.autoCapture.toggle() } label: {
-                Group { if model.autoCapture { Text("AUTO") } else { Text("MANUAL") } }
-                    .font(.caption.weight(.bold))
-                    .minimumScaleFactor(0.7)
-                    .frame(width: sideButtonSize, height: sideButtonSize)
-                    .background(.white.opacity(0.14), in: Circle())
-                    .foregroundStyle(model.autoCapture ? Theme.accent : .white)
+            HStack {
+                Button { model.openLatest() } label: {
+                    if let latest = model.library.projects.first {
+                        ProjectThumbnail(projectID: latest.id, version: latest.modificationDate)
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.8), lineWidth: 2))
+                    } else {
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(.white.opacity(0.3), lineWidth: 2)
+                            .frame(width: 52, height: 52)
+                    }
+                }
+                .disabled(model.library.projects.isEmpty)
+                .accessibilityLabel("Latest panorama")
+                Spacer()
+                Button { model.autoCapture.toggle() } label: {
+                    Group { if model.autoCapture { Text("AUTO") } else { Text("MANUAL") } }
+                        .font(.caption.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, 4)
+                        .frame(width: sideButtonSize, height: sideButtonSize)
+                        .background(.white.opacity(0.14), in: Circle())
+                        .foregroundStyle(model.autoCapture ? Theme.accent : .white)
+                }
+                .accessibilityLabel("Automatic capture")
+                .accessibilityValue(model.autoCapture ? Text("on") : Text("off"))
             }
-            .accessibilityLabel("Automatic capture")
-            .accessibilityValue(model.autoCapture ? Text("on") : Text("off"))
         }
         .padding(.horizontal, 32)
         .padding(.bottom, 24)

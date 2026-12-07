@@ -28,6 +28,21 @@ final class ProjectLibrary {
         }
     }
 
+    /// An empty name, or the project's own numbered title, brings the default title back.
+    /// The list changes only once the name is on disk, so it never disagrees with it.
+    func rename(_ id: UUID, to text: String) async {
+        guard var project = project(id) else { return }
+        let name = PanoProject.normalizedName(text)
+        project.name = name == project.defaultTitle ? nil : name
+        guard project.name != self.project(id)?.name else { return }
+        let renamed = project
+        let saved = await Task.detached(priority: .userInitiated) {
+            (try? ProjectStore.saveParameters(renamed)) != nil
+        }.value
+        // The editor may have saved the project meanwhile: keep its result, change only the name.
+        if saved, let i = projects.firstIndex(where: { $0.id == id }) { projects[i].name = renamed.name }
+    }
+
     /// Files are removed off the main thread. Only projects that were really deleted leave the list,
     /// so the list never disagrees with the disk; failures are logged by `ProjectStore`.
     func delete(_ ids: Set<UUID>) async {

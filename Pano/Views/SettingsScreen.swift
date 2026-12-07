@@ -87,53 +87,86 @@ private struct CaptureSection: View {
     }
 }
 
+/// The methods fill a screen of their own: they are chosen rarely, and mostly to compare results.
 private struct ProcessingSection: View {
+    let settings: AppSettings
+
+    var body: some View {
+        Section("Processing") {
+            NavigationLink {
+                ProcessingMethodsScreen(settings: settings)
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Processing methods")
+                    Text(verbatim: summary).font(.footnote).foregroundStyle(Theme.secondaryText)
+                }
+            }
+        }
+    }
+
+    private var summary: String {
+        let stitch = settings.values.stitch
+        return [stitch.alignment.title, stitch.seam.title, stitch.blend.title].joined(separator: " · ")
+    }
+}
+
+private struct ProcessingMethodsScreen: View {
     @Bindable var settings: AppSettings
 
     var body: some View {
-        Section {
-            SegmentedSetting("Alignment model", selection: $settings.values.stitch.estimateRoll) {
-                Text("Shift").tag(false)
-                Text("Shift + roll").tag(true)
+        List {
+            Section("Alignment") {
+                SegmentedSetting("Alignment model", selection: $settings.values.stitch.estimateRoll) {
+                    Text("Shift").tag(false)
+                    Text("Shift + roll").tag(true)
+                }
+                MethodPicker("Refinement method", selection: $settings.values.stitch.alignment,
+                             hint: settings.values.stitch.alignment.hint) {
+                    ForEach(AlignmentMethod.allCases) { Text($0.title).tag($0) }
+                }
+                SettingToggle("Camera rotation model", isOn: $settings.values.stitch.rotationModel,
+                              note: "Each frame gets three rotation angles, so a panorama shot with the phone tilted up or down comes out straight.")
+                SettingToggle("Align frames along seams", isOn: $settings.values.stitch.seamAlignment,
+                              note: "Near each seam the frames are shifted slightly towards each other, so lines that cross the seam (ceiling edges, cabinets, frames) meet.")
             }
-            MethodPicker("Refinement method", selection: $settings.values.stitch.alignment,
-                         hint: settings.values.stitch.alignment.hint) {
-                ForEach(AlignmentMethod.allCases) { Text($0.title).tag($0) }
-            }
-            MethodPicker("Seam finding", selection: $settings.values.stitch.seam, hint: settings.values.stitch.seam.hint) {
-                ForEach(SeamMethod.allCases) { Text($0.title).tag($0) }
-            }
-            MethodPicker("Blending", selection: $settings.values.stitch.blend, hint: settings.values.stitch.blend.hint) {
-                ForEach(BlendMethod.allCases) { Text($0.title).tag($0) }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Seam smoothing length")
-                    Spacer()
-                    Text("\(String(Int(settings.values.smoothingLength))) px")
-                        .monospacedDigit()
+            Section("Seams and blending") {
+                MethodPicker("Seam finding", selection: $settings.values.stitch.seam, hint: settings.values.stitch.seam.hint) {
+                    ForEach(SeamMethod.allCases) { Text($0.title).tag($0) }
+                }
+                MethodPicker("Blending", selection: $settings.values.stitch.blend, hint: settings.values.stitch.blend.hint) {
+                    ForEach(BlendMethod.allCases) { Text($0.title).tag($0) }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Seam smoothing length")
+                        Spacer()
+                        Text("\(String(Int(settings.values.smoothingLength))) px")
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                    Slider(value: $settings.values.smoothingLength, in: 100...400, step: 10)
+                        .accessibilityLabel("Seam smoothing length")
+                    Text("ℓ = 1/√λ: how many pixels from a seam the brightness correction spreads.")
+                        .font(.footnote)
                         .foregroundStyle(Theme.secondaryText)
                 }
-                Slider(value: $settings.values.smoothingLength, in: 100...400, step: 10)
-                    .accessibilityLabel("Seam smoothing length")
-                Text("ℓ = 1/√λ: how many pixels from a seam the brightness correction spreads.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondaryText)
+                .disabled(settings.values.stitch.blend != .poisson)
             }
-            .disabled(settings.values.stitch.blend != .poisson)
-            SettingToggle("Exposure compensation", isOn: $settings.values.stitch.exposureCompensation)
-            SettingToggle("Camera rotation model", isOn: $settings.values.stitch.rotationModel,
-                          note: "Each frame gets three rotation angles, so a panorama shot with the phone tilted up or down comes out straight.")
-            SettingToggle("Align frames along seams", isOn: $settings.values.stitch.seamAlignment,
-                          note: "Near each seam the frames are shifted slightly towards each other, so lines that cross the seam (ceiling edges, cabinets, frames) meet.")
-            SettingToggle("Level the horizon", isOn: $settings.values.stitch.straighten)
-            SettingToggle("Remove moving objects", isOn: $settings.values.stitch.removeGhosts,
-                          note: "The seam goes around people and cars that moved between frames, so they are not cut in half or doubled.")
-        } header: {
-            Text("Processing")
-        } footer: {
-            Text("Applies to new panoramas. Edited projects are re-stitched with the settings they were captured with.")
+            Section {
+                SettingToggle("Exposure compensation", isOn: $settings.values.stitch.exposureCompensation)
+                SettingToggle("Level the horizon", isOn: $settings.values.stitch.straighten)
+                SettingToggle("Remove moving objects", isOn: $settings.values.stitch.removeGhosts,
+                              note: "The seam goes around people and cars that moved between frames, so they are not cut in half or doubled.")
+            } header: {
+                Text("Corrections")
+            } footer: {
+                Text("Applies to new panoramas. Edited projects are re-stitched with the settings they were captured with.")
+            }
         }
+        .listStyle(.insetGrouped)
+        .tint(Theme.accent)
+        .navigationTitle("Processing methods")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

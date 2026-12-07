@@ -27,8 +27,8 @@ struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.footnote.weight(.semibold))
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
             .background(background, in: Capsule())
             .foregroundStyle(foreground)
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -132,5 +132,93 @@ struct SeamOverlay: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// A short message shown over the content instead of an alert: it reports, and asks for nothing.
+struct NoteBanner: View {
+    enum Kind { case info, success, failure }
+
+    let text: String
+    var kind: Kind = .info
+
+    private var symbol: String {
+        switch kind {
+        case .info: return "info.circle.fill"
+        case .success: return "checkmark.circle.fill"
+        case .failure: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// The panorama being renamed and the text typed so far.
+struct RenameRequest {
+    private(set) var project: PanoProject?
+    var name = ""
+
+    var isActive: Bool { project != nil }
+
+    mutating func begin(_ project: PanoProject) {
+        name = project.title
+        self.project = project
+    }
+
+    mutating func end() { project = nil }
+}
+
+private struct RenameAlert: ViewModifier {
+    @Binding var request: RenameRequest
+    let rename: (UUID, String) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert("Panorama name",
+                      isPresented: Binding(get: { request.isActive }, set: { if !$0 { request.end() } }),
+                      presenting: request.project) { project in
+            TextField("Name", text: $request.name)
+                .textInputAutocapitalization(.sentences)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { rename(project.id, request.name) }
+        }
+    }
+}
+
+extension View {
+    func renameAlert(_ request: Binding<RenameRequest>, rename: @escaping (UUID, String) -> Void) -> some View {
+        modifier(RenameAlert(request: request, rename: rename))
+    }
+}
+
+/// Cancel and Done of the always-dark editor screens: Done is the one prominent, brand-coloured control.
+struct EditorBarButtons: ToolbarContent {
+    var doneDisabled = false
+    let cancel: () -> Void
+    let done: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", action: cancel)
+                .tint(.white)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button(action: done) {
+                Text("Done")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.brand)
+            .disabled(doneDisabled)
+        }
     }
 }

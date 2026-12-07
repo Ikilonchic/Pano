@@ -133,6 +133,11 @@ nonisolated enum ProjectStore {
         }
     }
 
+    /// Rewrites project.json only: for changes that leave the panorama as it is, such as a new name.
+    static func saveParameters(_ project: PanoProject) throws {
+        try makeEncoder().encode(project).write(to: projectFileURL(for: project.id), options: .atomic)
+    }
+
     /// Panorama, thumbnail and project.json, in the order they are written.
     private static func resultFiles(_ project: PanoProject, result: RGBAImage) throws -> [(name: String, data: Data)] {
         let thumbnail = ImageOps.resized(result, height: thumbnailHeight)
