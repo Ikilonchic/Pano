@@ -10,8 +10,20 @@ import simd
 
 nonisolated enum PanoramaStitcher {
 
-    /// Alignment runs at half resolution; Gauss–Newton's sub-pixel accuracy still gives ~0.1–0.2 px error at full size.
-    static let alignmentScale: Float = 2
+    /// Alignment runs at half resolution; Gauss–Newton's sub-pixel accuracy still gives ~0.1–0.2 px error at full
+    /// size. Frames larger than 2K are aligned at quarter resolution, so that the alignment level stays in the
+    /// size range the tuning below was chosen for and analysis time does not grow with the frame size.
+    static func alignmentScale(for image: RGBAImage) -> Float {
+        min(image.width, image.height) >= largeFrameSide ? 4 : 2
+    }
+    private static let largeFrameSide = 1800
+
+    /// Size of the captured frames relative to 1080p, for frames larger than that (1 otherwise). Pixel-based
+    /// render tuning (blending decay length, seam alignment search) is scaled by it, so that it covers the same
+    /// part of the scene as at 1080p.
+    static func detail(frameWidth: Int, frameHeight: Int) -> Float {
+        max(1, Float(max(frameWidth, frameHeight)) / 1920)
+    }
     /// Screening coefficient for blending at full resolution (decay length 1/√λ ≈ 220 px).
     static let defaultLambda: Float = 2e-5
     /// Pre-blur of the alignment pyramid base, pixels; shared with the live preview.
@@ -43,11 +55,11 @@ nonisolated enum PanoramaStitcher {
         var clock = StageClock()
 
         progress(.projection, .frames(frames.count))
-        let warped = try warpAll(frames.map(\.image), focalLength: focalLength)
+        var warped = try warpAll(frames.map(\.image), focalLength: focalLength)
         clock.lap(.projection)
 
         progress(.alignment, .preparingFeatures)
-        let (pairs, features) = try alignAll(frames: frames, warped: warped, options: options, progress: progress,
+        var (pairs, features) = try alignAll(frames: frames, warped: warped, options: options, progress: progress,
                                              clock: &clock)
 
         // Chained transforms T_{k+1} = T_k ∘ T_rel:
@@ -70,12 +82,19 @@ nonisolated enum PanoramaStitcher {
         if options.rotationModel,
            let rotations = RotationModel.estimate(warped: warped, keypoints: features.map(\.keypoints),
                                                   descriptors: features.map(\.descriptors), positions: positions,
-                                                  angles: angles, focal: focalLength, scale: alignmentScale),
-           let reprojected = RotationModel.reprojectAll(frames.map(\.image), rotations: rotations, focal: focalLength) {
-            clock.lap(.rotationModel)
-            return AnalysisResult(warped: reprojected.frames, pairs: pairs, positions: reprojected.positions,
-                                  angles: [Float](repeating: 0, count: frames.count), shear: 0,
-                                  timings: clock.timings, rotations: rotations.map(RotationModel.encode))
+                                                  angles: angles, focal: focalLength,
+                                                  scale: alignmentScale(for: warped[0].image)) {
+            // The cylindrical frames and alignment pyramids are released first: a second full set of frames is
+            // about to be made. If reprojection fails, the cylindrical frames are simply projected again.
+            warped = []
+            features = []
+            if let reprojected = RotationModel.reprojectAll(frames.map(\.image), rotations: rotations, focal: focalLength) {
+                clock.lap(.rotationModel)
+                return AnalysisResult(warped: reprojected.frames, pairs: pairs, positions: reprojected.positions,
+                                      angles: [Float](repeating: 0, count: frames.count), shear: 0,
+                                      timings: clock.timings, rotations: rotations.map(RotationModel.encode))
+            }
+            warped = try warpAll(frames.map(\.image), focalLength: focalLength)
         }
         let shear = options.straighten ? straighten(positions: positions, frameWidth: warped[0].image.width) : 0
         return AnalysisResult(warped: warped, pairs: pairs, positions: positions, angles: angles,
@@ -112,9 +131,15 @@ nonisolated enum PanoramaStitcher {
     // MARK: - Render
 
     /// `frames` are cylindrical frames at `scale` relative to full size; `layouts` are in the same order.
-    static func render(frames: [WarpedFrame], layouts: [FrameLayout], shear: Float, lambda: Float,
-                       scale: Float, options: StitchOptions = StitchOptions(),
-                       progress: StitchProgress? = nil) throws -> RenderResult {
+    /// `detail` is the full frame size relative to 1080p (see `detail(frameWidth:frameHeight:)`).
+    /// With `keepsSources` off the result has no `placements`, and the frames are released as soon as seam
+    /// alignment has made its own copies, so blending runs with one set of frames in memory instead of two
+    /// (provided the caller gives its frames away too).
+    static func render(frames: consuming [WarpedFrame], layouts: [FrameLayout], shear: Float, lambda: Float,
+                       scale: Float, detail: Float = 1, options: StitchOptions = StitchOptions(),
+                       keepsSources: Bool = true, progress: StitchProgress? = nil) throws -> RenderResult {
+        // Scale of pixel-based tuning relative to a full-size 1080p render.
+        let tuningScale = scale * detail
         var clock = StageClock()
 
         var items: [(index: Int, placement: FramePlacement)] = []
@@ -126,6 +151,7 @@ nonisolated enum PanoramaStitcher {
         guard !items.isEmpty else { throw StitchError.emptyResult }
         items.sort { $0.placement.ox < $1.placement.ox }
         let crop = try cropRect(items.map(\.placement), frameHeight: frames[0].image.height)
+        frames = []
 
         progress?(.exposure, .includedFrames(items.count, total: layouts.count))
         let autoGains = items.count >= 2 && options.exposureCompensation
@@ -133,37 +159,12 @@ nonisolated enum PanoramaStitcher {
             : [SIMD3<Float>](repeating: SIMD3(1, 1, 1), count: items.count)
         // Seams and blending use uncorrected frames; per-fragment corrections are applied after
         // blending as a smooth layer (applyFragmentCorrections).
-        let placements = items.enumerated().map { k, item in
+        var placements = items.enumerated().map { k, item in
             var placement = item.placement
             placement.gain = autoGains[k]
             return placement
         }
-        clock.lap(.exposure)
-
-        progress?(.seams, .seams(max(0, placements.count - 1)))
-        let seams = findSeams(placements, priorities: items.map { layouts[$0.index].priority },
-                              crop: crop, method: options.seam, removeGhosts: options.removeGhosts,
-                              needsCanvasMotion: options.blend == .feather)
-        let regions = seams.regions
-        clock.lap(.seams)
-
-        // Frames are warped slightly near seams so that lines crossing a seam meet.
-        var composed = placements
-        if options.seamAlignment {
-            composed = SeamAlignment.apply(placements, seams: regions, x0: crop.x0, y0: crop.y0,
-                                           width: crop.width, height: crop.height, scale: scale)
-            clock.lap(.seamAlignment)
-        }
-
-        progress?(.blending, .blending(options.blend))
-        let blended = PanoramaCompositor.compose(composed, seams: regions, x0: crop.x0, y0: crop.y0,
-                                                 width: crop.width, height: crop.height,
-                                                 lambda: lambda / max(scale * scale, 1e-6),
-                                                 blend: options.blend, motion: seams.motion)
-        let image = FragmentCorrections.apply(blended, placements: placements,
-                                              layouts: items.map { layouts[$0.index] }, originX: crop.x0)
-        clock.lap(.blending)
-
+        let order = items.map(\.index)
         var rects = [FragmentRect?](repeating: nil, count: layouts.count)
         var gains = [SIMD3<Float>?](repeating: nil, count: layouts.count)
         for (k, item) in items.enumerated() {
@@ -175,6 +176,35 @@ nonisolated enum PanoramaStitcher {
                                              width: w / Float(crop.width), height: h / Float(crop.height))
             gains[item.index] = autoGains[k]
         }
+        items = []
+        clock.lap(.exposure)
+
+        progress?(.seams, .seams(max(0, placements.count - 1)))
+        let seams = findSeams(placements, priorities: order.map { layouts[$0].priority },
+                              crop: crop, method: options.seam, removeGhosts: options.removeGhosts,
+                              needsCanvasMotion: options.blend == .feather)
+        let regions = seams.regions
+        clock.lap(.seams)
+
+        // Frames are warped slightly near seams so that lines crossing a seam meet.
+        var composed = placements
+        if options.seamAlignment {
+            composed = SeamAlignment.apply(placements, seams: regions, x0: crop.x0, y0: crop.y0,
+                                           width: crop.width, height: crop.height, scale: tuningScale)
+            clock.lap(.seamAlignment)
+        }
+        // From here on only geometry and gains of the placements are needed, and `composed` has the same.
+        if !keepsSources { placements = [] }
+
+        progress?(.blending, .blending(options.blend))
+        let blended = PanoramaCompositor.compose(composed, seams: regions, x0: crop.x0, y0: crop.y0,
+                                                 width: crop.width, height: crop.height,
+                                                 lambda: lambda / max(tuningScale * tuningScale, 1e-6),
+                                                 blend: options.blend, motion: seams.motion)
+        let image = FragmentCorrections.apply(blended, placements: composed,
+                                              layouts: order.map { layouts[$0] }, originX: crop.x0)
+        clock.lap(.blending)
+
         return RenderResult(image: image, seamColumns: regions.map(\.firstRight), rects: rects, gains: gains,
                             timings: clock.timings, placements: placements,
                             originX: crop.x0, originY: crop.y0)
@@ -263,7 +293,7 @@ nonisolated enum PanoramaStitcher {
     static func refinePair(reference: WarpedFrame, moving: WarpedFrame, initialShift: SIMD2<Float>,
                            initialAngle: Float = 0, estimateRoll: Bool = true,
                            method: AlignmentMethod = .gaussNewton) -> AlignmentResult? {
-        let s = alignmentScale
+        let s = alignmentScale(for: reference.image)
         let a = pyramid(for: reference), b = pyramid(for: moving)
         let result = method == .ecc
             ? DirectAligner.refineECC(reference: a, moving: b, initialShift: initialShift / s,
@@ -276,7 +306,8 @@ nonisolated enum PanoramaStitcher {
     }
 
     private static func pyramid(for frame: WarpedFrame) -> ImagePyramid {
-        let small = ImageOps.halfSize(frame.image)
+        var small = ImageOps.halfSize(frame.image)
+        if alignmentScale(for: frame.image) > 2 { small = ImageOps.halfSize(small) }
         let (gray, mask) = ImageOps.grayAndMask(small)
         return ImagePyramid(gray: ImageOps.gaussianBlur(gray, sigma: pyramidSigma), mask: mask,
                             minSide: Tuning.pyramidMinSide)
@@ -284,7 +315,7 @@ nonisolated enum PanoramaStitcher {
 
     // MARK: - Alignment
 
-    /// Per-frame inputs of pairwise alignment, computed on the half-size frame.
+    /// Per-frame inputs of pairwise alignment, computed on the frame reduced by `alignmentScale`.
     struct FrameFeatures: Sendable {
         let pyramid: ImagePyramid
         let keypoints: [Keypoint]
@@ -304,7 +335,7 @@ nonisolated enum PanoramaStitcher {
     private static func alignAll(frames: [CapturedFrame], warped: [WarpedFrame], options: StitchOptions,
                                  progress: StitchProgress,
                                  clock: inout StageClock) throws -> ([PairAlignment], [FrameFeatures]) {
-        let s = alignmentScale
+        let s = alignmentScale(for: warped[0].image)
         let computed = LockedArray<FrameFeatures>(count: warped.count)
         DispatchQueue.concurrentPerform(iterations: warped.count) { i in
             computed[i] = features(for: warped[i])

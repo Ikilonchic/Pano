@@ -175,6 +175,9 @@ nonisolated struct PanoProject: Codable, Sendable, Identifiable {
         self.lambda = lambda
     }
 
+    /// Frame size relative to 1080p, for scaling pixel-based render tuning (1 up to 1080p).
+    var detail: Float { PanoramaStitcher.detail(frameWidth: frameWidth, frameHeight: frameHeight) }
+
     mutating func apply(_ render: RenderResult) {
         resultWidth = render.image.width
         resultHeight = render.image.height

@@ -89,7 +89,7 @@ final class AppModel {
     let library = ProjectLibrary()
     let processing = ProcessingProgress()
 
-    var maxFrames: Int { settings.values.maxFrames }
+    var maxFrames: Int { settings.values.frameLimit }
     var autoCapture: Bool {
         get { settings.values.autoCapture }
         set { settings.values.autoCapture = newValue }
@@ -211,9 +211,9 @@ final class AppModel {
         Task { await library.deleteAll() }
     }
 
-    func setFullHD(_ on: Bool) {
-        settings.values.fullHD = on
-        camera.setResolution(settings.values.resolution)
+    func setResolution(_ resolution: CaptureResolution) {
+        settings.values.resolution = resolution
+        camera.setResolution(resolution)
     }
 
     func resetSettings() {
@@ -410,7 +410,10 @@ final class AppModel {
         // Before the library closes, so the camera is not started for a moment in between.
         phase = .processing
         showLibrary = false
-        let maxPixelSize = settings.values.resolution.longSide
+        // More photos than the frame limit of the chosen size are loaded smaller, so they still fit in memory.
+        let resolution = settings.values.resolution
+        let maxPixelSize = items.count <= resolution.frameLimit ? resolution.longSide
+            : min(resolution.longSide, CaptureResolution.qhd1440.longSide)
         let thumbnailHeight = Self.captureThumbnailHeight
         Task {
             do {
@@ -451,10 +454,11 @@ final class AppModel {
 
         beginProcessingBackgroundTask()
         let progress = processing
+        let handoff = FrameHandoff(captured)
         Task.detached(priority: .userInitiated) { [self] in
             do {
                 // Developer mode always keeps frames: they are needed for research.
-                let project = try ProjectBuilder.create(frames: captured, number: number, sweepDegrees: sweepDegrees,
+                let project = try ProjectBuilder.create(frames: handoff.take(), number: number, sweepDegrees: sweepDegrees,
                                                         options: values.stitch, lambda: values.lambda,
                                                         keepFrames: values.keepFrames || values.developerMode) { stage, detail in
                     Task { @MainActor in progress.update(stage, detail) }

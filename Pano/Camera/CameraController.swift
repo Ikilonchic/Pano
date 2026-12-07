@@ -20,6 +20,8 @@ nonisolated final class CameraController: NSObject, AVCaptureVideoDataOutputSamp
     private var configured = false
     /// Guarded by `lock`.
     private var pendingGrab: GrabHandler?
+    /// Long side of the frames handed out; larger stream frames are scaled down to it. Guarded by `lock`.
+    private var frameLongSide = CaptureResolution.hd720.longSide
 
     func requestAccess() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -57,9 +59,17 @@ nonisolated final class CameraController: NSObject, AVCaptureVideoDataOutputSamp
         sessionQueue.async { [self] in
             guard configured else { return }
             session.beginConfiguration()
-            if session.canSetSessionPreset(resolution.preset) { session.sessionPreset = resolution.preset }
+            apply(resolution)
             session.commitConfiguration()
         }
+    }
+
+    /// Picks the largest stream format the device offers for this resolution. Call inside a configuration block.
+    private func apply(_ resolution: CaptureResolution) {
+        if let preset = resolution.presets.first(where: session.canSetSessionPreset) { session.sessionPreset = preset }
+        lock.lock()
+        frameLongSide = resolution.longSide
+        lock.unlock()
     }
 
     /// If anything fails the session is left empty, so a later attempt can configure it again.
@@ -67,9 +77,7 @@ nonisolated final class CameraController: NSObject, AVCaptureVideoDataOutputSamp
         guard let device, let input = try? AVCaptureDeviceInput(device: device) else { return false }
         session.beginConfiguration()
         defer { session.commitConfiguration() }
-        if session.canSetSessionPreset(resolution.preset) {
-            session.sessionPreset = resolution.preset
-        }
+        apply(resolution)
         videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         videoOutput.alwaysDiscardsLateVideoFrames = true
         videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
@@ -135,18 +143,22 @@ nonisolated final class CameraController: NSObject, AVCaptureVideoDataOutputSamp
         lock.lock()
         let handler = pendingGrab
         pendingGrab = nil
+        let longSide = frameLongSide
         lock.unlock()
         guard let handler else { return }
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
-              let image = RGBAImage.fromCameraBuffer(buffer) else {
+              var image = RGBAImage.fromCameraBuffer(buffer) else {
             handler(nil)
             return
         }
+        // 2K frames are 4K stream frames scaled down; the focal length follows the final frame size.
+        if image.height > longSide { image = ImageOps.resized(image, height: longSide) }
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
         var info = cameraInfo()
         info["bufferSize"] = "\(width)x\(height)"
+        info["frameSize"] = "\(image.width)x\(image.height)"
         info["presentationTime"] = String(format: "%.4f", CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds)
-        handler(CapturedCameraFrame(image: image, focalLength: focalLength(longSide: max(width, height)),
+        handler(CapturedCameraFrame(image: image, focalLength: focalLength(longSide: max(image.width, image.height)),
                                     exposureDuration: device?.exposureDuration.seconds, info: info))
     }
 
@@ -182,16 +194,31 @@ nonisolated struct CapturedCameraFrame: Sendable {
     let info: [String: String]
 }
 
-/// Frame size of the capture stream. The sensor delivers landscape frames, which are rotated to portrait.
-nonisolated enum CaptureResolution: Sendable {
-    case hd720, hd1080
+/// Size of the panorama frames. The sensor delivers landscape frames, which are rotated to portrait.
+nonisolated enum CaptureResolution: String, Codable, CaseIterable, Sendable {
+    case hd720 = "720p", hd1080 = "1080p", qhd1440 = "2K", uhd2160 = "4K"
 
-    init(fullHD: Bool) {
-        self = fullHD ? .hd1080 : .hd720
+    var longSide: Int {
+        switch self {
+        case .hd720: return 1280
+        case .hd1080: return 1920
+        case .qhd1440: return 2560
+        case .uhd2160: return 3840
+        }
     }
 
-    var longSide: Int { self == .hd1080 ? 1920 : 1280 }
-    var shortSide: Int { self == .hd1080 ? 1080 : 720 }
+    var shortSide: Int { longSide * 9 / 16 }
 
-    var preset: AVCaptureSession.Preset { self == .hd1080 ? .hd1920x1080 : .hd1280x720 }
+    /// Stream formats in order of preference. No sensor format is 2560×1440, so 2K frames are taken from the
+    /// 4K stream and scaled down; smaller formats are a fallback for devices without a 4K stream.
+    var presets: [AVCaptureSession.Preset] {
+        switch self {
+        case .hd720: return [.hd1280x720]
+        case .hd1080: return [.hd1920x1080, .hd1280x720]
+        case .qhd1440, .uhd2160: return [.hd4K3840x2160, .hd1920x1080, .hd1280x720]
+        }
+    }
+
+    /// Most frames of this size that are stitched together: all of them stay in memory during processing.
+    var frameLimit: Int { self == .uhd2160 ? 16 : 32 }
 }

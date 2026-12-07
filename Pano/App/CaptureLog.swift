@@ -32,7 +32,8 @@ struct CaptureLog {
             frameCount: frameCount,
             sweepDegrees: sweepDegrees,
             settings: CaptureMetadata.Settings(overlap: settings.overlap, maxFrames: settings.maxFrames,
-                                               fullHD: settings.fullHD, autoCapture: settings.autoCapture,
+                                               fullHD: settings.resolution != .hd720,
+                                               resolution: settings.resolution.rawValue, autoCapture: settings.autoCapture,
                                                smoothingLength: settings.smoothingLength, stitch: settings.stitch),
             frames: frames)
     }

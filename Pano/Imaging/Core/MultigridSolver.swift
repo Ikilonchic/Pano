@@ -11,7 +11,7 @@ nonisolated struct MultigridSolver: Sendable {
         let height: Int
         let mask: [UInt8]
         /// Number of masked 4-neighbors per pixel (diagonal of L).
-        let neighbors: [Float]
+        let neighbors: [UInt8]
         /// 1 / (number of masked child pixels), used to average the residual during restriction.
         let inverseChildCount: [Float]
         /// Laplacian scale on this level: 1 / 4^level.
@@ -60,11 +60,11 @@ nonisolated struct MultigridSolver: Sendable {
         levels = result
     }
 
-    private static func neighborCounts(width w: Int, height h: Int, mask m: [UInt8]) -> [Float] {
-        var counts = [Float](repeating: 0, count: w * h)
+    private static func neighborCounts(width w: Int, height h: Int, mask m: [UInt8]) -> [UInt8] {
+        var counts = [UInt8](repeating: 0, count: w * h)
         for y in 0..<h {
             for x in 0..<w where m[y * w + x] != 0 {
-                var c: Float = 0
+                var c: UInt8 = 0
                 if x > 0 && m[y * w + x - 1] != 0 { c += 1 }
                 if x < w - 1 && m[y * w + x + 1] != 0 { c += 1 }
                 if y > 0 && m[(y - 1) * w + x] != 0 { c += 1 }
@@ -76,15 +76,15 @@ nonisolated struct MultigridSolver: Sendable {
     }
 
     /// Per-level buffers, allocated once and reused across V-cycles and solves (e.g. the three color channels).
+    /// The residual is never stored: it is restricted, or its norm taken, as it is computed, which on a large
+    /// canvas saves a third of the solver's memory.
     final class Workspace: @unchecked Sendable {
         fileprivate var solutions: [[Float]]
         fileprivate var rightSides: [[Float]]
-        fileprivate var residuals: [[Float]]
 
         fileprivate init(levels: [Level]) {
             solutions = levels.map { [Float](repeating: 0, count: $0.width * $0.height) }
             rightSides = solutions
-            residuals = solutions
         }
 
         var rightHandSide: [Float] {
@@ -104,9 +104,8 @@ nonisolated struct MultigridSolver: Sendable {
         let bNorm = Self.norm(workspace.rightSides[0], mask: top.mask)
         guard bNorm > 0 else { return }
         for _ in 0..<maxCycles {
-            vCycle(0, solutions: &workspace.solutions, rightSides: &workspace.rightSides, residuals: &workspace.residuals)
-            residual(levels[0], workspace.solutions[0], workspace.rightSides[0], into: &workspace.residuals[0])
-            if Self.norm(workspace.residuals[0], mask: top.mask) < tolerance * bNorm { break }
+            vCycle(0, solutions: &workspace.solutions, rightSides: &workspace.rightSides)
+            if residualNorm(top, workspace.solutions[0], workspace.rightSides[0]) < tolerance * bNorm { break }
         }
     }
 
@@ -117,18 +116,20 @@ nonisolated struct MultigridSolver: Sendable {
         return workspace.solution
     }
 
-    private func vCycle(_ l: Int, solutions: inout [[Float]], rightSides: inout [[Float]], residuals: inout [[Float]]) {
+    private func vCycle(_ l: Int, solutions: inout [[Float]], rightSides: inout [[Float]]) {
         let level = levels[l]
         if l == levels.count - 1 {
             smooth(level, &solutions[l], rightSides[l], sweeps: Self.coarsestSweeps)
             return
         }
         smooth(level, &solutions[l], rightSides[l], sweeps: Self.preSmoothingSweeps)
-        residual(level, solutions[l], rightSides[l], into: &residuals[l])
         let coarse = levels[l + 1]
-        restrict(residuals[l], fine: level, coarse: coarse, into: &rightSides[l + 1])
+        var coarseRightSide = rightSides[l + 1]
+        rightSides[l + 1] = []
+        restrictResidual(level, solutions[l], rightSides[l], coarse: coarse, into: &coarseRightSide)
+        rightSides[l + 1] = coarseRightSide
         for i in solutions[l + 1].indices { solutions[l + 1][i] = 0 }
-        vCycle(l + 1, solutions: &solutions, rightSides: &rightSides, residuals: &residuals)
+        vCycle(l + 1, solutions: &solutions, rightSides: &rightSides)
         prolongAdd(solutions[l + 1], coarse: coarse, fine: level, into: &solutions[l])
         smooth(level, &solutions[l], rightSides[l], sweeps: Self.postSmoothingSweeps)
     }
@@ -152,7 +153,7 @@ nonisolated struct MultigridSolver: Sendable {
                                             if xPos < w - 1 && m[i + 1] != 0 { sum += xx[i + 1] }
                                             if y > 0 && m[i - w] != 0 { sum += xx[i - w] }
                                             if y < h - 1 && m[i + w] != 0 { sum += xx[i + w] }
-                                            xx[i] = (bb[i] + s * sum) / (s * nb[i] + lam)
+                                            xx[i] = (bb[i] + s * sum) / (s * Float(nb[i]) + lam)
                                         }
                                         xPos += 2
                                     }
@@ -165,24 +166,24 @@ nonisolated struct MultigridSolver: Sendable {
         }
     }
 
-    private func residual(_ level: Level, _ x: [Float], _ b: [Float], into r: inout [Float]) {
+    /// Residual r = b − (s·L + λ)·x at each masked pixel, passed to `body` in row order.
+    @inline(__always)
+    private func forEachResidual(_ level: Level, _ x: [Float], _ b: [Float], _ body: (_ index: Int, _ x: Int, _ y: Int, Float) -> Void) {
         let w = level.width, h = level.height, s = level.scale, lam = lambda
         level.mask.withUnsafeBufferPointer { m in
             level.neighbors.withUnsafeBufferPointer { nb in
                 x.withUnsafeBufferPointer { xx in
                     b.withUnsafeBufferPointer { bb in
-                        r.withUnsafeMutableBufferPointer { rr in
-                            for y in 0..<h {
-                                for xPos in 0..<w {
-                                    let i = y * w + xPos
-                                    if m[i] == 0 { rr[i] = 0; continue }
-                                    var sum: Float = 0
-                                    if xPos > 0 && m[i - 1] != 0 { sum += xx[i - 1] }
-                                    if xPos < w - 1 && m[i + 1] != 0 { sum += xx[i + 1] }
-                                    if y > 0 && m[i - w] != 0 { sum += xx[i - w] }
-                                    if y < h - 1 && m[i + w] != 0 { sum += xx[i + w] }
-                                    rr[i] = bb[i] - (s * (nb[i] * xx[i] - sum) + lam * xx[i])
-                                }
+                        for y in 0..<h {
+                            for xPos in 0..<w {
+                                let i = y * w + xPos
+                                if m[i] == 0 { continue }
+                                var sum: Float = 0
+                                if xPos > 0 && m[i - 1] != 0 { sum += xx[i - 1] }
+                                if xPos < w - 1 && m[i + 1] != 0 { sum += xx[i + 1] }
+                                if y > 0 && m[i - w] != 0 { sum += xx[i - w] }
+                                if y < h - 1 && m[i + w] != 0 { sum += xx[i + w] }
+                                body(i, xPos, y, bb[i] - (s * (Float(nb[i]) * xx[i] - sum) + lam * xx[i]))
                             }
                         }
                     }
@@ -191,15 +192,22 @@ nonisolated struct MultigridSolver: Sendable {
         }
     }
 
-    /// Restriction: average of the masked child pixels.
-    private func restrict(_ r: [Float], fine: Level, coarse: Level, into out: inout [Float]) {
-        for i in out.indices { out[i] = 0 }
-        for y in 0..<fine.height {
-            for x in 0..<fine.width where fine.mask[y * fine.width + x] != 0 {
-                out[(y / 2) * coarse.width + x / 2] += r[y * fine.width + x]
+    private func residualNorm(_ level: Level, _ x: [Float], _ b: [Float]) -> Float {
+        var sum: Double = 0
+        forEachResidual(level, x, b) { _, _, _, r in sum += Double(r) * Double(r) }
+        return Float(sum.squareRoot())
+    }
+
+    /// Restriction of the residual: average over the masked child pixels.
+    private func restrictResidual(_ fine: Level, _ x: [Float], _ b: [Float], coarse: Level, into out: inout [Float]) {
+        let coarseWidth = coarse.width
+        out.withUnsafeMutableBufferPointer { o in
+            for i in o.indices { o[i] = 0 }
+            forEachResidual(fine, x, b) { _, xPos, y, r in o[(y / 2) * coarseWidth + xPos / 2] += r }
+            coarse.inverseChildCount.withUnsafeBufferPointer { inverse in
+                for i in o.indices { o[i] *= inverse[i] }
             }
         }
-        for i in out.indices { out[i] *= coarse.inverseChildCount[i] }
     }
 
     /// Bilinear prolongation with weights renormalized at mask borders.

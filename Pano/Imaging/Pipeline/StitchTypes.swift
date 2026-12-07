@@ -127,7 +127,8 @@ nonisolated struct RenderResult: Sendable {
     var rects: [FragmentRect?]
     var gains: [SIMD3<Float>?]
     var timings: [StageTiming]
-    /// Included frames sorted by x, with the gains used in the render.
+    /// Included frames sorted by x, with the gains used in the render; empty if the render was asked not to
+    /// keep its source frames.
     var placements: [FramePlacement]
     /// Top-left corner of the result on the canvas (pixels at render scale).
     var originX: Int

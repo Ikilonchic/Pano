@@ -56,20 +56,41 @@ nonisolated enum ProjectStore {
 
     // MARK: - Projects
 
-    static func create(_ project: PanoProject, frames: [RGBAImage], result: RGBAImage) throws {
+    /// A project is created in two steps so that the captured frames can be written, and released from memory,
+    /// before the panorama is rendered: `beginCreating` saves the frames to a staging folder, `finishCreating`
+    /// adds the result and moves the folder into place. A project left unfinished is removed by
+    /// `discardUnfinished` or, after a crash, on the next launch.
+    static func beginCreating(_ project: PanoProject, frames: [RGBAImage]) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        let staging = root.appendingPathComponent(incompletePrefix + project.id.uuidString, isDirectory: true)
+        let staging = stagingDirectory(for: project.id)
         try? fm.removeItem(at: staging)
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        guard !frames.isEmpty else { return }
         do {
-            if !frames.isEmpty {
-                let framesDir = framesDirectory(in: staging)
-                try fm.createDirectory(at: framesDir, withIntermediateDirectories: true)
-                for (record, image) in zip(project.frames, frames) {
-                    try ImageFile.write(image, to: framesDir.appendingPathComponent(record.fileName), format: .png)
+            let framesDir = framesDirectory(in: staging)
+            try fm.createDirectory(at: framesDir, withIntermediateDirectories: true)
+            // Encoding is the slow part, so frames are written in parallel.
+            let failures = LockedArray<Error>(count: frames.count)
+            DispatchQueue.concurrentPerform(iterations: frames.count) { i in
+                do {
+                    try ImageFile.write(frames[i], to: framesDir.appendingPathComponent(project.frames[i].fileName),
+                                        format: .png)
+                } catch {
+                    failures[i] = error
                 }
             }
+            if let failure = (0..<frames.count).compactMap({ failures[$0] }).first { throw failure }
+        } catch {
+            try? fm.removeItem(at: staging)
+            throw error
+        }
+    }
+
+    static func finishCreating(_ project: PanoProject, result: RGBAImage) throws {
+        let fm = FileManager.default
+        let staging = stagingDirectory(for: project.id)
+        do {
             for file in try resultFiles(project, result: result) {
                 try file.data.write(to: staging.appendingPathComponent(file.name))
             }
@@ -78,6 +99,14 @@ nonisolated enum ProjectStore {
             try? fm.removeItem(at: staging)
             throw error
         }
+    }
+
+    static func discardUnfinished(_ id: UUID) {
+        try? FileManager.default.removeItem(at: stagingDirectory(for: id))
+    }
+
+    private static func stagingDirectory(for id: UUID) -> URL {
+        root.appendingPathComponent(incompletePrefix + id.uuidString, isDirectory: true)
     }
 
     /// Saves an edited project with its re-rendered panorama. Everything is encoded first, written under

@@ -4,10 +4,12 @@ import simd
 nonisolated enum ProjectBuilder {
 
     /// `sweepDegrees` is the gyroscope turn angle; nil (photo import) computes it from frame positions.
-    static func create(frames: [CapturedFrame], number: Int, sweepDegrees: Double?,
+    /// The frames are consumed: once analysed and saved they are released, so that rendering, the most
+    /// memory-hungry step, runs without them.
+    static func create(frames: consuming [CapturedFrame], number: Int, sweepDegrees: Double?,
                        options: StitchOptions, lambda: Float, keepFrames: Bool,
                        progress: @escaping StitchProgress) throws -> PanoProject {
-        let analysis = try PanoramaStitcher.analyze(frames: frames, options: options, progress: progress)
+        var analysis = try PanoramaStitcher.analyze(frames: frames, options: options, progress: progress)
         var project = PanoProject(
             id: UUID(), number: number, creationDate: Date(),
             focalLength: frames[0].focalLength, frameWidth: frames[0].image.width, frameHeight: frames[0].image.height,
@@ -16,14 +18,24 @@ nonisolated enum ProjectBuilder {
         )
         project.options = options
         project.framesSaved = keepFrames
-        let render = try PanoramaStitcher.render(frames: analysis.warped, layouts: project.frames.map(\.layout),
-                                                 shear: project.shear, lambda: project.lambda,
-                                                 scale: 1, options: options, progress: progress)
-        project.apply(render)
-        project.timings = analysis.timings + render.timings
+        try ProjectStore.beginCreating(project, frames: keepFrames ? frames.map(\.image) : [])
+        frames = []
+        do {
+            let warped = analysis.warped
+            analysis.warped = []
+            let render = try PanoramaStitcher.render(frames: consume warped, layouts: project.frames.map(\.layout),
+                                                     shear: project.shear, lambda: project.lambda,
+                                                     scale: 1, detail: project.detail, options: options,
+                                                     keepsSources: false, progress: progress)
+            project.apply(render)
+            project.timings = analysis.timings + render.timings
 
-        progress(.saving, .saving)
-        try ProjectStore.create(project, frames: keepFrames ? frames.map(\.image) : [], result: render.image)
+            progress(.saving, .saving)
+            try ProjectStore.finishCreating(project, result: render.image)
+        } catch {
+            ProjectStore.discardUnfinished(project.id)
+            throw error
+        }
         return project
     }
 
@@ -32,6 +44,25 @@ nonisolated enum ProjectBuilder {
         let xs = analysis.positions.map(\.x)
         guard let lo = xs.min(), let hi = xs.max(), focalLength > 0 else { return 0 }
         return Double((hi - lo) / focalLength) * 180 / .pi
+    }
+}
+
+/// Passes the captured frames to the processing task. The task takes them out, so that nothing else keeps
+/// them in memory once the builder has released them.
+nonisolated final class FrameHandoff: @unchecked Sendable {
+    private let lock = NSLock()
+    private var frames: [CapturedFrame]
+
+    init(_ frames: [CapturedFrame]) {
+        self.frames = frames
+    }
+
+    func take() -> [CapturedFrame] {
+        lock.lock()
+        defer { lock.unlock() }
+        let taken = frames
+        frames = []
+        return taken
     }
 }
 

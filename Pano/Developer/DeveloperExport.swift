@@ -5,6 +5,8 @@ nonisolated struct CaptureMetadata: Codable, Sendable {
         var overlap: Double
         var maxFrames: Int
         var fullHD: Bool
+        /// Frame size name ("720p" … "4K"); absent in captures made before 2K and 4K were added.
+        var resolution: String?
         var autoCapture: Bool
         var smoothingLength: Double
         var stitch: StitchOptions

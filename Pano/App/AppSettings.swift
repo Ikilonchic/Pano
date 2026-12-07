@@ -26,7 +26,7 @@ nonisolated struct SettingsValues: Codable, Sendable, Equatable {
     var autoCapture = true
     var overlap: Double = 0.4
     var maxFrames = 12
-    var fullHD = false
+    var resolution: CaptureResolution = .hd720
     var haptics = true
     var showHorizon = true
     var stitch = StitchOptions()
@@ -43,11 +43,14 @@ nonisolated struct SettingsValues: Codable, Sendable, Equatable {
 
     var lambda: Float { Float(1 / (smoothingLength * smoothingLength)) }
 
-    var resolution: CaptureResolution { CaptureResolution(fullHD: fullHD) }
+    /// The frame limit also depends on the frame size.
+    var frameLimit: Int { min(maxFrames, resolution.frameLimit) }
 
     /// Method options are stored as flat keys, as in earlier versions.
     private enum CodingKeys: String, CodingKey {
-        case theme, autoCapture, overlap, maxFrames, fullHD, haptics, showHorizon
+        case theme, autoCapture, overlap, maxFrames, resolution, haptics, showHorizon
+        /// Earlier versions stored the choice between 720p and 1080p as a flag.
+        case fullHD
         case estimateRoll, alignment, seam, blend, exposureCompensation, straighten, removeGhosts, rotationModel, seamAlignment
         case smoothingLength, autoSaveToPhotos, exportFormat, keepFrames, showInfoAfterProcessing
         case developerMode, developerMotionLog = "devMotionLog"
@@ -62,7 +65,8 @@ nonisolated struct SettingsValues: Codable, Sendable, Equatable {
         autoCapture = c.decodeLeniently(Bool.self, forKey: .autoCapture) ?? d.autoCapture
         overlap = c.decodeLeniently(Double.self, forKey: .overlap) ?? d.overlap
         maxFrames = c.decodeLeniently(Int.self, forKey: .maxFrames) ?? d.maxFrames
-        fullHD = c.decodeLeniently(Bool.self, forKey: .fullHD) ?? d.fullHD
+        resolution = c.decodeLeniently(CaptureResolution.self, forKey: .resolution)
+            ?? c.decodeLeniently(Bool.self, forKey: .fullHD).map { $0 ? .hd1080 : .hd720 } ?? d.resolution
         haptics = c.decodeLeniently(Bool.self, forKey: .haptics) ?? d.haptics
         showHorizon = c.decodeLeniently(Bool.self, forKey: .showHorizon) ?? d.showHorizon
         stitch = StitchOptions(
@@ -90,7 +94,7 @@ nonisolated struct SettingsValues: Codable, Sendable, Equatable {
         try c.encode(autoCapture, forKey: .autoCapture)
         try c.encode(overlap, forKey: .overlap)
         try c.encode(maxFrames, forKey: .maxFrames)
-        try c.encode(fullHD, forKey: .fullHD)
+        try c.encode(resolution, forKey: .resolution)
         try c.encode(haptics, forKey: .haptics)
         try c.encode(showHorizon, forKey: .showHorizon)
         try c.encode(stitch.estimateRoll, forKey: .estimateRoll)

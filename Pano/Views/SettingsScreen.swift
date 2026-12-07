@@ -77,10 +77,9 @@ private struct CaptureSection: View {
                 ForEach([8, 12, 16, 24, 32], id: \.self) { Text(verbatim: "\($0)").tag($0) }
             }
             SegmentedSetting("Frame resolution",
-                             selection: Binding(get: { settings.values.fullHD }, set: { model.setFullHD($0) }),
-                             note: "1080p gives a more detailed panorama, but processing takes twice as long.") {
-                Text(verbatim: "720p").tag(false)
-                Text(verbatim: "1080p").tag(true)
+                             selection: Binding(get: { settings.values.resolution }, set: { model.setResolution($0) }),
+                             note: "Larger frames give a more detailed panorama, but processing takes longer and the project takes more space. 4K panoramas have at most 16 frames.") {
+                ForEach(CaptureResolution.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
             }
             SettingToggle("Vibrate on capture", isOn: $settings.values.haptics)
             SettingToggle("Horizon line on camera", isOn: $settings.values.showHorizon)

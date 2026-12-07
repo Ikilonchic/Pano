@@ -57,7 +57,8 @@ nonisolated enum DeviceBenchmark {
                 options.blend = blend
                 let start = DispatchTime.now().uptimeNanoseconds
                 _ = try PanoramaStitcher.render(frames: analysis.warped, layouts: layouts, shear: analysis.shear,
-                                                lambda: project.lambda, scale: 1, options: options)
+                                                lambda: project.lambda, scale: 1, detail: project.detail,
+                                                options: options)
                 let seconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
                 rows.append(BenchmarkRow(stage: .render, method: "\(seam.rawValue)+\(blend.rawValue)",
                                          seconds: seconds, rms: nil))

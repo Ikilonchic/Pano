@@ -605,34 +605,6 @@
         }
       }
     },
-    "1080p gives a more detailed panorama, but processing takes twice as long." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1080p dává podrobnější panorama, ale zpracování trvá dvakrát déle."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1080p da una panorámica más detallada, pero el procesamiento tarda el doble."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1080p daje bardziej szczegółową panoramę, ale przetwarzanie trwa dwa razy dłużej."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1080p дає детальнішу панораму, але обробка вдвічі довша."
-          }
-        }
-      }
-    },
     "A frame is taken automatically once the phone has turned far enough." : {
       "localizations" : {
         "cs" : {
@@ -3486,6 +3458,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Піраміди Лапласа: зберігає різкість, але різниця яскравості може лишитися."
+          }
+        }
+      }
+    },
+    "Larger frames give a more detailed panorama, but processing takes longer and the project takes more space. 4K panoramas have at most 16 frames." : {
+      "localizations" : {
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Більші кадри дають детальнішу панораму, але обробка триває довше, а проєкт займає більше місця. Панорама 4K містить щонайбільше 16 кадрів."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Větší snímky dávají podrobnější panorama, ale zpracování trvá déle a projekt zabírá více místa. Panorama ve 4K má nejvýše 16 snímků."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los fotogramas más grandes dan una panorámica más detallada, pero el procesamiento tarda más y el proyecto ocupa más espacio. Las panorámicas en 4K tienen como máximo 16 fotogramas."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Większe klatki dają bardziej szczegółową panoramę, ale przetwarzanie trwa dłużej, a projekt zajmuje więcej miejsca. Panorama 4K ma najwyżej 16 klatek."
           }
         }
       }

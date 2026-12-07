@@ -48,7 +48,9 @@ final class EditorModel: Identifiable {
         }
     }
 
-    static let previewScale: Float = 0.5
+    /// Preview renders use half-size frames; quarter-size for frames of 4K and above, so that an edit is
+    /// still shown quickly.
+    nonisolated static func previewScale(for project: PanoProject) -> Float { project.detail >= 2 ? 0.25 : 0.5 }
     static let thumbnailHeight = 128
     static let geometryDebounce = Duration.milliseconds(120)
     private static let adjustmentDebounce = Duration.milliseconds(60)
@@ -113,7 +115,8 @@ final class EditorModel: Identifiable {
                 let frames = try ProjectStore.loadFrames(project)
                 let warped = try PanoramaStitcher.prepareFrames(frames, focalLength: project.focalLength,
                                                                 rotations: project.frames.map(\.rotation))
-                let preview = warped.map(PanoramaStitcher.halved)
+                let halves = warped.map(PanoramaStitcher.halved)
+                let preview = Self.previewScale(for: project) < 0.5 ? halves.map(PanoramaStitcher.halved) : halves
                 let thumbnails = frames.map {
                     ImageOps.resized($0, height: thumbnailHeight).makeCGImage().map(UIImage.init(cgImage:))
                 }
@@ -183,11 +186,12 @@ final class EditorModel: Identifiable {
     }
 
     private func renderPreview() async {
-        let frames = previewWarped, project = self.project, scale = Self.previewScale
+        let frames = previewWarped, project = self.project, scale = Self.previewScale(for: project)
         let result = await Task.detached(priority: .userInitiated) { () -> (RenderResult, RGBAImage)? in
             guard let render = try? PanoramaStitcher.render(frames: frames, layouts: project.frames.map(\.layout),
                                                             shear: project.shear, lambda: project.lambda,
-                                                            scale: scale, options: project.options) else { return nil }
+                                                            scale: scale, detail: project.detail,
+                                                            options: project.options) else { return nil }
             return (render, ImageAdjuster.apply(render.image, project.adjustments))
         }.value
         guard let (render, adjusted) = result else {
@@ -393,7 +397,7 @@ final class EditorModel: Identifiable {
             do {
                 let render = try PanoramaStitcher.render(frames: frames, layouts: snapshot.frames.map(\.layout),
                                                          shear: snapshot.shear, lambda: snapshot.lambda, scale: 1,
-                                                         options: snapshot.options)
+                                                         detail: snapshot.detail, options: snapshot.options)
                 let image = ImageAdjuster.apply(render.image, snapshot.adjustments)
                 var updated = snapshot
                 updated.apply(render)
