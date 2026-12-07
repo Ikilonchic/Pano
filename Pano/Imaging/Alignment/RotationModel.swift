@@ -66,7 +66,11 @@ nonisolated enum RotationModel {
         var pairs: [Pair] = []
         for i in 0..<n {
             for j in (i + 1)..<min(n, i + 1 + Tuning.neighbours) {
-                let shift = (positions[j] - positions[i]) / scale
+                // The offset between the frames is known on the canvas; keypoints live in frame i's own
+                // coordinates, which are turned by its accumulated roll.
+                let offset = (positions[j] - positions[i]) / scale
+                let ca = cos(angles[i]), sa = sin(angles[i])
+                let shift = SIMD2<Float>(ca * offset.x + sa * offset.y, -sa * offset.x + ca * offset.y)
                 guard abs(shift.x) < Float(warped[i].image.width) / scale - 20 else { continue }
                 let matches = FeatureDetector.match(query: keypoints[i], queryDescriptors: descriptors[i],
                                                     train: keypoints[j], trainDescriptors: descriptors[j],
